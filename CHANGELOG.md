@@ -6,6 +6,7 @@ All notable changes to text2date are documented in this file.
 
 ### Fixed
 
+- Importing text2date could deadlock a program at startup (Hindsight hung in about 3 of 5 CI runs). Building threadpoolctl's controller at import walks the loaded libraries under glibc's loader lock, while another thread holding the GIL may be loading a native module. Nothing from threadpoolctl runs at import now: `ProcessParser` starts its child with `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS` and `MKL_NUM_THREADS` set to 1, and the in-process `Parser` builds the controller on its first parse.
 - `ProcessParser` no longer waits forever on a child that hangs without dying: after `timeout` seconds (default 10; a parse takes ~1 ms) it kills the child and raises `TimeoutError`, and the next call starts a new one. The child's start is bounded too (`start_timeout`, default 60 s). Before, one hung child blocked every later parse, since the caller holds the lock while it waits.
 
 ### Changed

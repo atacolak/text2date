@@ -69,6 +69,14 @@ def _readline(proc: subprocess.Popen, timeout: float) -> str:
     return line
 
 
+# The child's math libraries start on one thread: set before numpy loads, so it never needs threadpoolctl.
+ONE_THREAD = {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
+
+
+def _child_env() -> dict[str, str]:
+    return {**os.environ, **ONE_THREAD}
+
+
 class ProcessParser:
     def __init__(self, weights: Path | str = WEIGHTS, timeout: float = 10.0, start_timeout: float = 60.0) -> None:
         """`timeout`: seconds to wait for one answer (a parse takes ~1 ms; a very long text ~40 ms) before
@@ -82,7 +90,7 @@ class ProcessParser:
 
     def _start(self) -> subprocess.Popen:
         proc = subprocess.Popen(self._cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-                                encoding="utf-8", bufsize=1)
+                                encoding="utf-8", bufsize=1, env=_child_env())
         try:
             ready = _readline(proc, self._start_timeout).strip()
         except TimeoutError:

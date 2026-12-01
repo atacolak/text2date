@@ -81,3 +81,38 @@ def test_threads_parsing_at_once_leave_the_setting_as_it_was():
         t.join()
     assert _blas_threads() == before
     assert runtime._blas_users == 0
+
+
+def test_import_touches_no_thread_library():
+    """Building a ThreadpoolController at import deadlocked Hindsight's startup: it walks the loaded libraries
+    under glibc's loader lock while another thread, holding the GIL, dlopens a native module."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, text2date\n"
+        "from text2date import runtime, ProcessParser\n"
+        "assert 'threadpoolctl' not in sys.modules, 'threadpoolctl imported'\n"
+        "assert runtime._blas is None, 'controller built at import'\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_child_process_starts_on_one_thread(monkeypatch):
+    """ProcessParser's child gets the one-thread settings before numpy loads, so it needs no threadpoolctl."""
+    import subprocess
+
+    from text2date import worker
+
+    seen = {}
+    real = subprocess.Popen
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs.get("env") or {})
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(worker.subprocess, "Popen", spy)
+    p = text2date.ProcessParser()
+    assert p.parse("last week", REF) == text2date.parse("last week", REF)
+    p.close()
+    assert {k: seen.get(k) for k in worker.ONE_THREAD} == worker.ONE_THREAD

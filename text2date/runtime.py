@@ -18,7 +18,6 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import numpy as np
-from threadpoolctl import ThreadpoolController
 
 from text2date.resolve import DateRange, resolve
 
@@ -113,7 +112,10 @@ _DTYPES = {"F16": np.float16, "F32": np.float32, "I64": np.int64}
 # so the split only costs: alone one thread is faster, and with several busy processes the threads fight
 # (6 processes on 6 cores: 316 ms a parse instead of 5). One thread while the model runs, then the old
 # setting back; a count keeps threads that parse at the same time from restoring it under each other.
-_blas = ThreadpoolController()
+# The controller is built on the first parse, never at import: building it walks the loaded libraries
+# (dl_iterate_phdr) and runs Python under glibc's loader lock, which deadlocks against another thread
+# importing a native module (it holds the GIL and waits for that lock). Hindsight hung at startup.
+_blas = None
 _blas_lock = threading.Lock()
 _blas_users = 0
 _blas_restore = None
@@ -121,8 +123,12 @@ _blas_restore = None
 
 @contextmanager
 def _one_blas_thread():
-    global _blas_users, _blas_restore
+    global _blas, _blas_users, _blas_restore
     with _blas_lock:
+        if _blas is None:
+            from threadpoolctl import ThreadpoolController
+
+            _blas = ThreadpoolController()
         if _blas_users == 0:
             _blas_restore = _blas.limit(limits=1, user_api="blas")
         _blas_users += 1
