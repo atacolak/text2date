@@ -2,6 +2,16 @@
 
 All notable changes to text2date are documented in this file.
 
+## [0.1.3] - 2026-12-01
+
+### Fixed
+
+- `ProcessParser` no longer waits forever on a child that hangs without dying: after `timeout` seconds (default 10; a parse takes ~1 ms) it kills the child and raises `TimeoutError`, and the next call starts a new one. The child's start is bounded too (`start_timeout`, default 60 s). Before, one hung child blocked every later parse, since the caller holds the lock while it waits.
+
+### Changed
+
+- The repository moved to [hindsightai/text2date](https://github.com/hindsightai/text2date).
+
 ## [0.1.2] - 2026-11-27
 
 ### Added

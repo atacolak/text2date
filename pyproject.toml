@@ -20,10 +20,10 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/vectorize-io/text2date"
+Homepage = "https://github.com/hindsightai/text2date"
 Model = "https://huggingface.co/hindsight-ai/hs-date-1"
 Dataset = "https://huggingface.co/datasets/hindsight-ai/hs-date-1-data"
-Changelog = "https://github.com/vectorize-io/text2date/blob/main/CHANGELOG.md"
+Changelog = "https://github.com/hindsightai/text2date/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = ["pytest>=8"]

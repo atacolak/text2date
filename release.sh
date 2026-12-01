@@ -26,4 +26,4 @@ if [ "$V" != "$CUR" ]; then
 fi
 git tag -a "v$V" -m "Release $V"
 git push -q && git push -q origin "v$V"
-echo "v$V pushed: https://github.com/vectorize-io/text2date/actions"
+echo "v$V pushed: https://github.com/hindsightai/text2date/actions"

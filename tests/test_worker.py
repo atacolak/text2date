@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import os
+import sys
 import threading
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -100,3 +102,40 @@ def test_closed_parser_starts_again(parser):
     p.close()
     assert p.parse("yesterday", REF) == text2date.parse("yesterday", REF)
     p.close()
+
+
+def _hang_after_ready():
+    """A child that starts, then never answers (stands in for a hung model)."""
+    return [sys.executable, "-c", "import sys, time; print('ready', flush=True); sys.stdin.readline(); time.sleep(600)"]
+
+
+def test_a_hung_child_is_killed_and_replaced():
+    p = ProcessParser(timeout=0.5)
+    p._cmd = _hang_after_ready()
+    t = time.perf_counter()
+    with pytest.raises(TimeoutError):
+        p.parse("last week", REF)
+    assert time.perf_counter() - t < 5
+    assert p._proc is None
+    p._cmd = ProcessParser()._cmd  # the real worker again: the next call starts a fresh child
+    assert p.parse("last week", REF) == text2date.parse("last week", REF)
+    p.close()
+
+
+def test_a_child_that_never_starts_times_out():
+    p = ProcessParser(start_timeout=0.5)
+    p._cmd = [sys.executable, "-c", "import time; time.sleep(600)"]
+    with pytest.raises(RuntimeError, match="did not start"):
+        p.load()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="the select() path; Windows uses the timer")
+def test_windows_timer_path_also_times_out(monkeypatch):
+    from text2date import worker
+
+    monkeypatch.setattr(worker.os, "name", "nt")
+    p = ProcessParser(timeout=0.5)
+    p._cmd = _hang_after_ready()
+    with pytest.raises(TimeoutError):
+        p.parse("last week", REF)
+    assert p._proc is None

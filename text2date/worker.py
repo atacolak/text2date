@@ -14,6 +14,8 @@ restarts if it dies, and exits when the parent does (its stdin closes).
 
 import asyncio
 import json
+import os
+import selectors
 import subprocess
 import sys
 import threading
@@ -38,9 +40,41 @@ def _anchor_in(raw: list | None) -> datetime | date | None:
     return datetime.fromisoformat(value) if kind == "datetime" else date.fromisoformat(value)
 
 
+def _readline(proc: subprocess.Popen, timeout: float) -> str:
+    """One line from the child, or kill it after `timeout` seconds: a hung child must not block every
+    later parse (the caller holds the lock). Pipes can be select()ed on POSIX; on Windows a timer kills it."""
+    if os.name == "posix":
+        with selectors.DefaultSelector() as sel:
+            sel.register(proc.stdout, selectors.EVENT_READ)
+            if not sel.select(timeout):
+                proc.kill()
+                proc.wait()
+                raise TimeoutError(f"text2date worker gave no answer in {timeout} s; it was restarted")
+        return proc.stdout.readline()
+    fired = threading.Event()
+
+    def kill() -> None:
+        fired.set()
+        proc.kill()
+
+    timer = threading.Timer(timeout, kill)
+    timer.start()
+    try:
+        line = proc.stdout.readline()
+    finally:
+        timer.cancel()
+    if fired.is_set():
+        proc.wait()
+        raise TimeoutError(f"text2date worker gave no answer in {timeout} s; it was restarted")
+    return line
+
+
 class ProcessParser:
-    def __init__(self, weights: Path | str = WEIGHTS) -> None:
+    def __init__(self, weights: Path | str = WEIGHTS, timeout: float = 10.0, start_timeout: float = 60.0) -> None:
+        """`timeout`: seconds to wait for one answer (a parse takes ~1 ms; a very long text ~40 ms) before
+        the child is killed and TimeoutError raised; the next call starts a new child."""
         self._cmd = [sys.executable, "-c", "from text2date.worker import main; main()", str(weights)]
+        self._timeout, self._start_timeout = timeout, start_timeout
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
         # aparse waits here: requests go one at a time anyway, and more waiting threads only fight for the GIL.
@@ -49,7 +83,11 @@ class ProcessParser:
     def _start(self) -> subprocess.Popen:
         proc = subprocess.Popen(self._cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                                 encoding="utf-8", bufsize=1)
-        if proc.stdout.readline().strip() != "ready":  # the model loaded (or the child failed, on stderr)
+        try:
+            ready = _readline(proc, self._start_timeout).strip()
+        except TimeoutError:
+            raise RuntimeError(f"text2date worker did not start in {self._start_timeout} s") from None
+        if ready != "ready":  # the model loaded (or the child failed, on stderr)
             proc.kill()
             raise RuntimeError("text2date worker failed to start (its error is on stderr)")
         return proc
@@ -71,7 +109,10 @@ class ProcessParser:
                 try:
                     self._proc.stdin.write(request + "\n")
                     self._proc.stdin.flush()
-                    line = self._proc.stdout.readline()
+                    line = _readline(self._proc, self._timeout)
+                except TimeoutError:
+                    self._proc = None  # killed; not retried: the same text would likely hang again
+                    raise
                 except OSError:
                     line = ""
                 if line:
