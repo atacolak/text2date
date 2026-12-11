@@ -141,17 +141,24 @@ def main() -> None:
         all_sets["all-gen (per kind)"] = all_sets["gen"] + all_sets["gen-kinds"]
     else:
         all_sets = load_lang_set(lang)
+    results = {}
     for set_name, rows in all_sets.items():
         if not rows:
             continue
         t = time.perf_counter()
         s = score(run, rows, workers=32 if name == "gemma" else 1)
+        results[set_name] = s
         print(f"\n== {name} on {set_name}: n={s['n']} exact={s['exact']:.1%} first-range={s['first_range']:.1%} "
               f"false-date={s['false_date']:.1%}  | without disputed rows (n={s['clean_n']}): exact={s['clean_exact']:.1%} "
               f"false-date={s['clean_false']:.1%}  p50={s['p50_ms']:.2f}ms p95={s['p95_ms']:.2f}ms  ({time.perf_counter() - t:.1f}s)")
         print("   " + "  ".join(f"{k}={v:.0%}/{s['kind_n'][k]}" for k, v in s["kinds"].items()))
         for q, code, want, got in s["misses"][: 40 if show else 0]:
             print(f"   MISS {code:24} want={want} got={got} | {q[:80]}")
+
+    if "--json" in sys.argv:
+        output = Path(sys.argv[sys.argv.index("--json") + 1])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps({"predictor": name, "language": lang, "sets": results}, ensure_ascii=False, indent=2) + "\n")
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@ from text2date.resolve import resolve
 LANGS = {"en": "English", "es": "Spanish", "de": "German", "zh": "Chinese (simplified)", "ar": "Arabic",
          "ja": "Japanese", "ko": "Korean", "hi": "Hindi (Devanagari, or sometimes Hinglish in Latin letters)",
          "id": "Indonesian", "vi": "Vietnamese", "th": "Thai", "it": "Italian", "fr": "French", "ru": "Russian",
-         "pt": "Portuguese (Brazilian or European)", "zh-hant": "Chinese (traditional characters, as written in Taiwan or Hong Kong)"}
+         "pt": "Portuguese (Brazilian or European)", "tr": "Turkish", "zh-hant": "Chinese (traditional characters, as written in Taiwan or Hong Kong)"}
 
 TOPICS = ["work meetings", "a project at work", "health and doctor visits", "workouts", "travel", "family",
           "friends", "money and bills", "shopping", "cooking", "a side project", "code and deployments",

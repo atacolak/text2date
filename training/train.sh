@@ -22,7 +22,7 @@ case ${1:-scratch} in
 esac
 uv run python -m training.model.prune $OUT.npz ${OUT}p.npz $TRAIN
 N=$(basename $OUT)
-for L in hindsight en es de zh ar ja ko hi id vi th it fr ru pt zh-hant; do
+for L in hindsight en es de zh ar ja ko hi id vi th it fr ru pt zh-hant tr; do
   TEXT2DATE_WEIGHTS=${OUT}p.npz uv run python -m training.eval.score text2date --lang $L -v > data/score_${N}_$L.txt 2>&1
   grep -m1 "exact=" data/score_${N}_$L.txt | sed "s/^== /$L: /" | cut -c1-110
 done
