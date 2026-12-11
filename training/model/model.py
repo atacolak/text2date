@@ -329,6 +329,22 @@ def load_rows(paths):
     return rows
 
 
+def split_train_dev(rows, r, dev_paths=None):
+    """Keep explicit validation questions out of training, including weighted copies."""
+    rows = list(rows)
+    r.shuffle(rows)
+    if dev_paths:
+        dev = load_rows(dev_paths)
+        key = lambda q: " ".join(unicodedata.normalize("NFKC", q).casefold().split())
+        held_out = {key(q) for q, _ in dev}
+        train = [(q, c) for q, c in rows if key(q) not in held_out]
+        if not dev or not train:
+            raise ValueError("explicit validation and training sets must both be non-empty")
+        return train, dev
+    n_dev = max(500, len(rows) // 20)
+    return rows[n_dev:], rows[:n_dev]
+
+
 @torch.no_grad()
 def greedy(model, b):
     """Batched greedy decode (training-time eval only)."""
@@ -362,6 +378,7 @@ def seq_acc(model, rows, device, size=512):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--train", nargs="+", required=True)
+    ap.add_argument("--dev", nargs="+", help="independent validation JSONL files; matching questions are excluded from training")
     ap.add_argument("--out", type=Path, default=Path("text2date/weights/text2date-en.npz"))
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--batch", type=int, default=256)
@@ -380,9 +397,7 @@ def main():
     torch.set_num_threads(int(os.environ.get("TEXT2DATE_TORCH_THREADS", "4")))  # training.guard sets this
     r = random.Random(a.seed)
     rows = load_rows(a.train)
-    r.shuffle(rows)
-    n_dev = max(500, len(rows) // 20)
-    dev, train = rows[:n_dev], rows[n_dev:]
+    train, dev = split_train_dev(rows, r, a.dev)
     if a.data_seed is not None:
         r = random.Random(a.data_seed)
     pools = ([q for q, c in train if c == "none"], [(q, c) for q, c in train if c != "none"])

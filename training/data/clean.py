@@ -1,6 +1,11 @@
 """Clean training files in place: drop questions that are in a test set, apply English label rules.
 
     python -m training.data.clean data/train_*.jsonl
+    python -m training.data.clean --exclude-tune --overlap-only data/cleaned/*.jsonl
+
+--exclude-tune also removes independent validation questions; --overlap-only
+leaves all other labels/examples untouched. This is useful for reproducible
+fine-tunes with an explicit --dev set and a shared pruning calibration corpus.
 
 Rules (the conventions in text2date/meanings.py; the LLM reads these phrases both ways):
 Drops no-date rows with a weekday + part of day ("Friday Night Lights"): real users mean a day.
@@ -13,6 +18,8 @@ import json
 import re
 import sys
 import zlib
+import unicodedata
+from pathlib import Path
 
 from training.data.gen import has_gloss
 from training.eval.score import load_lang_set, load_sets
@@ -67,20 +74,26 @@ def main() -> None:
     from training.data.gen import LANGS
     sets = load_sets() | {k: v for lang in LANGS if lang != "en" for k, v in load_lang_set(lang).items()}
     sets["hindsight"] = [json.loads(line) for line in open("data/test_hindsight.jsonl")]
-    test = {r["q"].lower().strip() for rows in sets.values() for r in rows}
+    if "--exclude-tune" in sys.argv:
+        for path in Path("data").glob("tune_*.jsonl"):
+            sets[path.stem] = [json.loads(line) for line in path.open()]
+    key = lambda q: " ".join(unicodedata.normalize("NFKC", q).casefold().split())
+    test = {key(r["q"]) for rows in sets.values() for r in rows}
+    overlap_only = "--overlap-only" in sys.argv
     for path in [a for a in sys.argv[1:] if not a.startswith("--")]:
         rows = [json.loads(line) for line in open(path)]
-        keep = [r for r in rows if r["q"].lower().strip() not in test and not _show_name_trap(r)
+        keep = [r for r in rows if key(r["q"]) not in test and (overlap_only or (
+                not _show_name_trap(r)
                 and not (r["lang"] != "en" and has_gloss(r["q"]))
-                and not (DROP_MONTH_TRAPS and _month_name_trap_dropped(r))]
+                and not (DROP_MONTH_TRAPS and _month_name_trap_dropped(r))))]
         changed = 0
         for r in keep:
-            new = relabel(r["q"], r["code"])
+            new = r["code"] if overlap_only else relabel(r["q"], r["code"])
             changed += new != r["code"]
             r["code"] = new
         with open(path, "w") as fh:
             fh.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in keep)
-        print(f"{path}: {len(rows)} rows, {len(rows) - len(keep)} test overlaps dropped, {changed} relabelled")
+        print(f"{path}: {len(rows)} rows, {len(rows) - len(keep)} rows dropped, {changed} relabelled")
 
 
 if __name__ == "__main__":
