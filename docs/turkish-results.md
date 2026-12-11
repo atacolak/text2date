@@ -166,7 +166,10 @@ The full selection record retains rejected experiments. They used development da
   "test_sha256": "bad1d99679e27d0011bf04d2a791fae74c4d1a0f24a292fbccbf9876d71caa6a",
   "release": {
     "url": "https://github.com/atacolak/text2date/releases/tag/hs-date-1-tr-20261211",
-    "verified": false
+    "verified": true,
+    "release_id": 477999337,
+    "tag": "hs-date-1-tr-20261211",
+    "published_at": "2026-12-11T10:15:46Z"
   },
   "interpolation_trials": [
     {
@@ -271,7 +274,7 @@ Exact test commands/results are preserved in JSON. The final code gate uses defa
 
 - [Pretrained model](https://huggingface.co/hindsight-ai/hs-date-1/tree/b883f475cf69018c9d8594b34a1697058c4f7764)
 - [Training-data source](https://huggingface.co/datasets/hindsight-ai/hs-date-1-data/tree/e26c873825787e8f9a38a25d4f4fa13c5acf8adc)
-- [Intended release (publication not yet verified)](https://github.com/atacolak/text2date/releases/tag/hs-date-1-tr-20261211)
+- [Published release](https://github.com/atacolak/text2date/releases/tag/hs-date-1-tr-20261211)
 - [Machine-readable metrics and individual Turkish predictions](turkish-metrics.json)
 
 The report does not assert upstream acceptance or production deployment. Publication status is independent of model quality. The resolver and inference API remain existing ones, with the same threshold and calendar semantics.
