@@ -81,6 +81,12 @@ Hugging Face repo (upload the new unpruned checkpoint as `training/checkpoint.sa
 `weights.lock`, add a CHANGELOG.md entry and run `./release.sh patch`. A new vocabulary or a model
 trained from scratch gets a new repo (`hs-date-2`), so old text2date versions never load it.
 
+## Turkish adaptation
+
+See [the Turkish experiment](docs/turkish-support.md) for reproducible data generation, explicit
+validation isolation, fine-tuning, and before/after benchmarks. The candidate weights are evaluated
+separately from the package default until an upstream release adopts them.
+
 ## Layout
 
 `text2date/` is the package and needs numpy only; `training/` may import `text2date`, never the reverse
